@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Zeichen2</title>
+<style>
+:root{--bg:#f4f4f6;--fg:#1c1c1e;--card:#fff;--acc:#0a84ff;--bd:#d8d8dc}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#f2f2f7;--card:#2c2c2e;--bd:#444}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+header{display:flex;gap:8px;padding:10px 16px;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:20px;margin:0}
+nav button{margin-left:4px}
+button,label.btn{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer}
+button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
+button.on{outline:2px solid var(--acc)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 10px;align-items:center}
+.tools input[type=color]{width:42px;height:38px;border:1px solid var(--bd);border-radius:10px;padding:2px;background:var(--card)}
+.wrap{padding:0 16px}
+#stage{background:#fff;border-radius:12px;border:1px solid var(--bd);width:100%;aspect-ratio:4/3;touch-action:none;display:block}
+#gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;padding:16px}
+#gallery figure{margin:0;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--bd)}
+#gallery img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#fff}
+#gallery figcaption{padding:8px 10px;font-size:13px;display:flex;justify-content:space-between;gap:6px}
+.hidden{display:none}
+#msg{padding:0 16px 8px;min-height:22px;font-size:14px}
+dialog{border:none;border-radius:14px;max-width:92vw;padding:12px;background:var(--card);color:var(--fg)}
+dialog img{max-width:100%;max-height:80vh;display:block}
+</style>
+</head>
+<body>
+<header>
+  <h1>✏️ Zeichen2</h1>
+  <nav><button id="tabDraw" class="on">Zeichnen</button><button id="tabGal">Galerie</button></nav>
+</header>
+<div id="msg"></div>
+
+<section id="drawView">
+  <div class="tools">
+    <button id="pen" class="on">Stift</button>
+    <button id="eraser">Radierer</button>
+    <input type="color" id="color" value="#000000" aria-label="Farbe">
+    <input type="range" id="size" min="1" max="40" value="6" aria-label="Größe">
+    <button id="undo">↶</button>
+    <button id="clear">Leeren</button>
+    <button id="penOnly" title="Nur Apple Pencil zeichnet, Finger/Handballen werden ignoriert">Nur Pencil</button>
+    <label class="btn">Bild laden<input type="file" id="file" accept="image/*" hidden></label>
+    <button id="save">Speichern</button>
+    <button id="publish" class="primary">Veröffentlichen</button>
+  </div>
+  <div class="wrap"><canvas id="stage"></canvas></div>
+</section>
+
+<section id="galView" class="hidden"><div id="gallery"></div></section>
+<dialog id="dlg"><img id="big" alt=""><form method="dialog"><button>Schließen</button></form></dialog>
+
+<script>
+const $=id=>document.getElementById(id);
+const cv=$('stage'), ctx=cv.getContext('2d');
+const W=1600,H=1200; cv.width=W; cv.height=H;
+let tool='pen', penOnly=false, drawing=false, last=null, history=[];
+const msg=t=>{$('msg').textContent=t||''};
+
+function blank(){ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H)}
+function snap(){history.push(ctx.getImageData(0,0,W,H)); if(history.length>30)history.shift()}
+blank();
+
+function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
+function width(e){
+  const base=+$('size').value;
+  // Apple Pencil liefert pressure 0..1; Maus/Finger meist 0 oder 0.5
+  const p=e.pointerType==='pen'&&e.pressure>0?e.pressure:0.5;
+  return Math.max(0.5,base*(0.25+1.5*p));
+}
+function seg(a,b,w){
+  ctx.lineCap=ctx.lineJoin='round';
+  ctx.strokeStyle=tool==='eraser'?'#fff':$('color').value;
+  ctx.lineWidth=tool==='eraser'?w*2:w;
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
+}
+cv.addEventListener('pointerdown',e=>{
+  if(penOnly&&e.pointerType!=='pen')return;
+  e.preventDefault(); cv.setPointerCapture(e.pointerId);
+  snap(); drawing=true; last=pos(e); seg(last,last,width(e));
+});
+cv.addEventListener('pointermove',e=>{
+  if(!drawing)return; e.preventDefault();
+  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+  for(const ev of (evs.length?evs:[e])){const p=pos(ev);seg(last,p,width(ev));last=p}
+});
+const end=e=>{drawing=false};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+// iPad: Scribble/Scrollen verhindern
+cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+
+function setTool(t){tool=t;$('pen').classList.toggle('on',t==='pen');$('eraser').classList.toggle('on',t==='eraser')}
+$('pen').onclick=()=>setTool('pen'); $('eraser').onclick=()=>setTool('eraser');
+$('undo').onclick=()=>{const h=history.pop(); if(h)ctx.putImageData(h,0,0)};
+$('clear').onclick=()=>{snap();blank()};
+$('penOnly').onclick=()=>{penOnly=!penOnly;$('penOnly').classList.toggle('on',penOnly)};
+
+$('file').onchange=e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const img=new Image(); img.onload=()=>{
+    snap(); blank();
+    const s=Math.min(W/img.width,H/img.height), w=img.width*s, h=img.height*s;
+    ctx.drawImage(img,(W-w)/2,(H-h)/2,w,h); URL.revokeObjectURL(img.src);
+  }; img.src=URL.createObjectURL(f); e.target.value='';
+};
+const toBlob=()=>new Promise(r=>cv.toBlob(r,'image/png'));
+$('save').onclick=async()=>{
+  const a=document.createElement('a');a.href=URL.createObjectURL(await toBlob());
+  a.download='zeichnung.png';a.click();
+};
+$('publish').onclick=async()=>{
+  const title=prompt('Titel / Name für dein Bild:','')?.trim();
+  if(title===undefined||title===null)return;
+  msg('Lade hoch…');
+  try{
+    const r=await fetch('/api/images?title='+encodeURIComponent(title||'Ohne Titel'),{method:'POST',headers:{'Content-Type':'image/png'},body:await toBlob()});
+    if(!r.ok)throw new Error(await r.text());
+    msg('✅ Veröffentlicht!'); showTab('gal');
+  }catch(err){msg('❌ '+err.message)}
+};
+
+function showTab(t){
+  $('drawView').classList.toggle('hidden',t!=='draw');$('galView').classList.toggle('hidden',t!=='gal');
+  $('tabDraw').classList.toggle('on',t==='draw');$('tabGal').classList.toggle('on',t==='gal');
+  if(t==='gal')loadGallery();
+}
+$('tabDraw').onclick=()=>showTab('draw');$('tabGal').onclick=()=>showTab('gal');
+
+async function loadGallery(){
+  const g=$('gallery');g.textContent='Lädt…';
+  try{
+    const items=await (await fetch('/api/images')).json();
+    g.textContent=''; if(!items.length)g.textContent='Noch keine Bilder.';
+    for(const it of items){
+      const f=document.createElement('figure'),i=document.createElement('img'),c=document.createElement('figcaption');
+      i.loading='lazy';i.src='/api/images/'+encodeURIComponent(it.key);i.alt=it.title;
+      i.onclick=()=>{$('big').src=i.src;$('dlg').showModal()};
+      c.append(Object.assign(document.createElement('span'),{textContent:it.title}),
+               Object.assign(document.createElement('span'),{textContent:new Date(it.uploaded).toLocaleDateString('de-DE')}));
+      f.append(i,c);g.append(f);
+    }
+  }catch{g.textContent='Fehler beim Laden.'}
+}
+</script>
+</body>
+</html>
