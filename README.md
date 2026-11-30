@@ -1,10 +1,7 @@
 # Zeichen2
-Zeichen-App mit Apple-Pencil-Unterstützung (Druckempfindlichkeit, Palm-Rejection), Bild-Upload und öffentlicher Galerie.
-Hosting: Cloudflare Pages + Functions, Bilder in Cloudflare KV. Deploy per GitHub Actions.
+Zeichen-App mit Apple-Pencil-Unterstützung (Druck, Palm-Rejection), Bild-Upload und öffentlicher Galerie.
+Hosting: GitHub Pages (Deploy per GitHub Actions). Veröffentlichte Bilder werden per GitHub-API in `public/gallery/` committet.
 
 ## Einrichtung
-GitHub → Settings → Secrets and variables → Actions:
-- `CLOUDFLARE_API_TOKEN` (Rechte: Pages Edit, Workers KV Storage Edit)
-- `CLOUDFLARE_ACCOUNT_ID`
-
-Dann pushen oder den Workflow manuell starten.
+1. Settings → Pages → Source: **GitHub Actions**.
+2. Zum Veröffentlichen einmalig ein fine-grained Token erstellen (nur dieses Repo, „Contents: Read and write“); die App fragt beim ersten Mal danach.
