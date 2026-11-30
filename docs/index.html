@@ -133,7 +133,8 @@ const utf8b64=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t)));
 $('publish').onclick=async()=>{
   if(!localStorage.getItem('ghtoken')){
     const t=prompt('Einmalig: GitHub-Token (fine-grained, nur Repo Zeichen2, Berechtigung "Contents: Read and write"). Wird nur in diesem Browser gespeichert:');
-    if(!t)return; localStorage.setItem('ghtoken',t.trim());
+    if(!t)return; if(!/^(github_pat_|ghp_)/.test(t.trim())){msg('❌ Das ist kein GitHub-Token (muss mit github_pat_ beginnen).');return}
+    localStorage.setItem('ghtoken',t.trim());
   }
   const title=prompt('Titel / Name für dein Bild:','');
   if(title===null)return;
