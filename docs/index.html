@@ -9,8 +9,9 @@
 :root{--bg:#f4f4f6;--fg:#1c1c1e;--card:#fff;--acc:#0a84ff;--bd:#d8d8dc}
 @media(prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#f2f2f7;--card:#2c2c2e;--bd:#444}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-header{display:flex;gap:8px;padding:10px 16px;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--bg);z-index:5}
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column;margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+header{display:flex;gap:8px;padding:8px 16px;align-items:center;justify-content:space-between;background:var(--bg);z-index:5}
 h1{font-size:20px;margin:0}
 nav button{margin-left:4px}
 button,label.btn{background:var(--card);color:var(--fg);border:1px solid var(--bd);border-radius:10px;padding:8px 12px;font:inherit;cursor:pointer}
@@ -18,13 +19,15 @@ button.primary{background:var(--acc);color:#fff;border-color:var(--acc)}
 button.on{outline:2px solid var(--acc)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 10px;align-items:center}
 .tools input[type=color]{width:42px;height:38px;border:1px solid var(--bd);border-radius:10px;padding:2px;background:var(--card)}
-.wrap{padding:0 16px}
-#stage{background:#fff;border-radius:12px;border:1px solid var(--bd);width:100%;aspect-ratio:4/3;touch-action:none;display:block}
+.wrap{flex:1;min-height:0;position:relative;margin:0 8px 8px}
+#drawView{flex:1;min-height:0;display:flex;flex-direction:column}
+#galView{flex:1;overflow:auto}
+#stage{background:#fff;border-radius:12px;border:1px solid var(--bd);position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 #gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;padding:16px}
 #gallery figure{margin:0;background:var(--card);border-radius:12px;overflow:hidden;border:1px solid var(--bd)}
 #gallery img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:#fff}
 #gallery figcaption{padding:8px 10px;font-size:13px;display:flex;justify-content:space-between;gap:6px}
-.hidden{display:none}
+.hidden{display:none!important}
 #msg{padding:0 16px 8px;min-height:22px;font-size:14px}
 dialog{border:none;border-radius:14px;max-width:92vw;padding:12px;background:var(--card);color:var(--fg)}
 dialog img{max-width:100%;max-height:80vh;display:block}
@@ -59,13 +62,21 @@ dialog img{max-width:100%;max-height:80vh;display:block}
 <script>
 const $=id=>document.getElementById(id);
 const cv=$('stage'), ctx=cv.getContext('2d');
-const W=1600,H=1200; cv.width=W; cv.height=H;
+let W=1600,H=1200;
 let tool='pen', penOnly=false, drawing=false, last=null, history=[];
 const msg=t=>{$('msg').textContent=t||''};
 
 function blank(){ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H)}
 function snap(){history.push(ctx.getImageData(0,0,W,H)); if(history.length>30)history.shift()}
-blank();
+function fit(){
+  const r=cv.getBoundingClientRect(); if(!r.width||!r.height)return;
+  const d=Math.min(window.devicePixelRatio||1,2), nw=Math.round(r.width*d), nh=Math.round(r.height*d);
+  if(nw===W&&nh===H&&cv.width===W)return;
+  let tmp=null; if(cv.width&&cv.height&&ctx.__init){tmp=document.createElement('canvas');tmp.width=cv.width;tmp.height=cv.height;tmp.getContext('2d').drawImage(cv,0,0)}
+  W=nw;H=nh;cv.width=W;cv.height=H;blank();ctx.__init=true;
+  if(tmp)ctx.drawImage(tmp,0,0); history=[];
+}
+fit();addEventListener('resize',fit);addEventListener('orientationchange',()=>setTimeout(fit,200));
 
 function pos(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height}}
 function width(e){
@@ -146,7 +157,7 @@ $('publish').onclick=async()=>{
 function showTab(t){
   $('drawView').classList.toggle('hidden',t!=='draw');$('galView').classList.toggle('hidden',t!=='gal');
   $('tabDraw').classList.toggle('on',t==='draw');$('tabGal').classList.toggle('on',t==='gal');
-  if(t==='gal')loadGallery();
+  if(t==='gal')loadGallery(); else fit();
 }
 $('tabDraw').onclick=()=>showTab('draw');$('tabGal').onclick=()=>showTab('gal');
 
