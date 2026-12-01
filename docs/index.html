@@ -57,6 +57,19 @@ dialog img{max-width:100%;max-height:80vh;display:block}
 </section>
 
 <section id="galView" class="hidden"><div id="gallery"></div></section>
+<dialog id="tokdlg">
+  <h3 style="margin-top:0">Einmalig einrichten</h3>
+  <p>Zum Veröffentlichen braucht die App einen GitHub-Token (nur für dieses Repo, wird nur in diesem Browser gespeichert).</p>
+  <ol style="padding-left:20px;line-height:1.5">
+    <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--acc)">Token bei GitHub erstellen ↗</a></li>
+    <li>Repository access: <b>Only select repositories</b> → <b>Zeichen2</b></li>
+    <li>Permissions → Repository → <b>Contents: Read and write</b></li>
+    <li>„Generate token“, den Token (<code>github_pat_…</code>) kopieren und hier einfügen:</li>
+  </ol>
+  <input id="tokin" type="password" placeholder="github_pat_…" style="width:100%;padding:10px;font:inherit;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);-webkit-user-select:text;user-select:text">
+  <p id="tokmsg" style="color:#e5484d;min-height:20px;margin:6px 0"></p>
+  <button id="toksave" class="primary">Speichern</button> <button onclick="$('tokdlg').close()">Abbrechen</button>
+</dialog>
 <dialog id="dlg"><img id="big" alt=""><form method="dialog"><button>Schließen</button></form></dialog>
 
 <script>
@@ -130,12 +143,13 @@ const REPO='roentgenjon/Zeichen2', BRANCH='main';
 const gh=(path,opt={})=>fetch('https://api.github.com/repos/'+REPO+'/contents/'+path,{...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+localStorage.getItem('ghtoken'),...(opt.headers||{})}});
 const b64=blob=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)});
 const utf8b64=t=>btoa(String.fromCharCode(...new TextEncoder().encode(t)));
+$('toksave').onclick=()=>{
+  const t=$('tokin').value.trim();
+  if(!/^(github_pat_|ghp_)/.test(t)){$('tokmsg').textContent='Das ist kein GitHub-Token (muss mit github_pat_ beginnen).';return}
+  localStorage.setItem('ghtoken',t);$('tokin').value='';$('tokdlg').close();msg('Token gespeichert. Jetzt nochmal „Veröffentlichen“ tippen.');
+};
 $('publish').onclick=async()=>{
-  if(!localStorage.getItem('ghtoken')){
-    const t=prompt('Einmalig: GitHub-Token (fine-grained, nur Repo Zeichen2, Berechtigung "Contents: Read and write"). Wird nur in diesem Browser gespeichert:');
-    if(!t)return; if(!/^(github_pat_|ghp_)/.test(t.trim())){msg('❌ Das ist kein GitHub-Token (muss mit github_pat_ beginnen).');return}
-    localStorage.setItem('ghtoken',t.trim());
-  }
+  if(!localStorage.getItem('ghtoken')){ $('tokmsg').textContent=''; $('tokdlg').showModal(); return; }
   const title=prompt('Titel / Name für dein Bild:','');
   if(title===null)return;
   msg('Lade hoch…');
